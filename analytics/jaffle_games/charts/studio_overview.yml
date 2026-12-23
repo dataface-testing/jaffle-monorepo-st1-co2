@@ -1,0 +1,171 @@
+# yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
+title: Jaffle Games Studio Overview
+notes: Portfolio trends and title performance from the studio KPI and title performance marts.
+text: |
+  Monthly portfolio view from August 2025 through August 2026. August 2026 includes data through August 5.
+source: studio
+width: 1440
+
+queries:
+  latest_month:
+    notes: Most recent monthly studio KPI snapshot.
+    sql: |
+      SELECT *
+      FROM studio_kpis
+      ORDER BY activity_month DESC
+      LIMIT 1
+
+  monthly_studio:
+    notes: Monthly net revenue and studio net revenue.
+    sql: |
+      SELECT activity_month, net_revenue_usd, studio_net_revenue_usd
+      FROM studio_kpis
+      ORDER BY activity_month
+
+  monthly_players:
+    notes: Monthly active players and new registrations.
+    sql: |
+      SELECT activity_month, monthly_active_players, new_registrations
+      FROM studio_kpis
+      ORDER BY activity_month
+
+  monthly_revenue_streams:
+    notes: Monthly net revenue split by purchase stream.
+    sql: |
+      SELECT activity_month, 'Premium' AS revenue_stream, net_revenue_premium_usd AS revenue_usd
+      FROM studio_kpis
+      UNION ALL
+      SELECT activity_month, 'IAP' AS revenue_stream, net_revenue_iap_usd AS revenue_usd
+      FROM studio_kpis
+      UNION ALL
+      SELECT activity_month, 'Season pass' AS revenue_stream, net_revenue_season_pass_usd AS revenue_usd
+      FROM studio_kpis
+      UNION ALL
+      SELECT activity_month, 'DLC' AS revenue_stream, net_revenue_dlc_usd AS revenue_usd
+      FROM studio_kpis
+
+  latest_title_performance:
+    notes: Title metrics for the latest month in the performance mart.
+    sql: |
+      SELECT
+        title_name,
+        lifecycle_stage,
+        monthly_active_players,
+        studio_net_revenue_usd,
+        avg_review_rating
+      FROM title_performance
+      WHERE activity_month = (SELECT MAX(activity_month) FROM title_performance)
+      ORDER BY studio_net_revenue_usd DESC
+
+charts:
+  studio_revenue_kpi:
+    type: kpi
+    query: latest_month
+    label: Studio net revenue
+    value: studio_net_revenue_usd
+    style:
+      value:
+        format: currency_full
+
+  active_players_kpi:
+    type: kpi
+    query: latest_month
+    label: Monthly active players
+    value: monthly_active_players
+    style:
+      value:
+        format: integer
+
+  payer_conversion_kpi:
+    type: kpi
+    query: latest_month
+    label: Payer conversion
+    value: payer_conversion_rate
+    style:
+      value:
+        format: percent
+
+  studio_revenue_trend:
+    type: line
+    query: monthly_studio
+    title: Studio Net Revenue by Month
+    x: activity_month
+    y: studio_net_revenue_usd
+    subtitle: After platform fees and refunds
+    style:
+      axis_y:
+        labels:
+          format: "$,.0f"
+
+  active_players_trend:
+    type: line
+    query: monthly_players
+    title: Monthly Active Players
+    x: activity_month
+    y: monthly_active_players
+    style:
+      axis_y:
+        labels:
+          format: ",.0f"
+
+  revenue_streams:
+    type: line
+    query: monthly_revenue_streams
+    title: Net Revenue by Purchase Stream
+    x: activity_month
+    y: revenue_usd
+    color: revenue_stream
+    style:
+      axis_y:
+        labels:
+          format: "$,.0f"
+
+  title_revenue:
+    type: bar
+    query: latest_title_performance
+    title: Studio Net Revenue by Title
+    subtitle: Latest month
+    x: title_name
+    y: studio_net_revenue_usd
+    sort:
+      by: studio_net_revenue_usd
+      order: desc
+    style:
+      axis_y:
+        labels:
+          format: currency_full
+
+  title_detail:
+    type: table
+    query: latest_title_performance
+    title: Latest Month by Title
+    style:
+      pagination:
+        page_rows: 10
+      columns:
+        studio_net_revenue_usd:
+          format: currency_full
+        avg_review_rating:
+          format: rating
+
+rows:
+  - cols:
+      - width: "17%"
+        rows:
+          - studio_revenue_kpi
+          - active_players_kpi
+          - payer_conversion_kpi
+      - width: "55%"
+        rows:
+          - studio_revenue_trend
+      - width: "28%"
+        rows:
+          - active_players_trend
+          - revenue_streams
+  - cols:
+      - width: "60%"
+        rows:
+          - title_revenue
+      - width: "40%"
+        rows:
+          - title_detail
